@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>股市每日 K 線圖</title>
+<meta name="claude:search" content="以 canvas 繪製的股市每日 K 線圖，紅漲綠跌，附 MA5、MA10、MA20 均線與成交量。可用滑鼠或手指查看每日開高低收，並可縮放與左右拖曳。Candlestick stock chart.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef1f4;--panel:#fff;--ink:#17212e;--mute:#667385;--grid:#e3e8ee;--up:#d6303a;--down:#07875a;--ma5:#c77700;--ma10:#2563c9;--ma20:#8b3fc4;
+padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1722;--panel:#162130;--ink:#e6edf5;--mute:#91a0b4;--grid:#263447;--up:#ff5c66;--down:#2fc48d;--ma5:#f5b041;--ma10:#62a0ff;--ma20:#c58af0}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1722;--panel:#162130;--ink:#e6edf5;--mute:#91a0b4;--grid:#263447;--up:#ff5c66;--down:#2fc48d;--ma5:#f5b041;--ma10:#62a0ff;--ma20:#c58af0}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:8px}
+h1{font-size:18px;margin-right:auto}
+#price{font-size:30px;font-weight:700}
+.panel{background:var(--panel);border-radius:8px;padding:10px}
+#info{display:flex;flex-wrap:wrap;gap:0 14px;min-height:42px;color:var(--mute)}
+#info b{color:var(--ink);font-weight:600;margin-left:3px}
+canvas{display:block;width:100%;height:clamp(360px,65vh,600px);touch-action:pan-y;cursor:crosshair;outline-offset:2px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--grid);border-radius:6px;padding:4px 12px;cursor:pointer}
+button[aria-pressed=true]{border-color:currentColor;font-weight:700}
+button[aria-pressed=false]{opacity:.5}
+p{color:var(--mute);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>股市每日 K 線圖</h1><span id="price"></span><span id="chg"></span></header>
+<div class="panel">
+<div id="info"></div>
+<canvas id="c" tabindex="0" aria-label="每日 K 線圖，可用左右方向鍵逐日查看"></canvas>
+</div>
+<nav>
+<button data-ma="5" aria-pressed="true" style="color:var(--ma5)">MA5</button>
+<button data-ma="10" aria-pressed="true" style="color:var(--ma10)">MA10</button>
+<button data-ma="20" aria-pressed="true" style="color:var(--ma20)">MA20</button>
+<button data-n="10">近 10 日</button><button data-n="20">近 20 日</button><button data-n="30">全部</button>
+</nav>
+<p>滑鼠移動或手指點按可看當日資料；滾輪縮放，按住左右拖曳可平移。</p>
+</main>
+<script>
+const markets={
+open:[28.95,28.7,28.7,28.4,28.35,28.3,26.55,27.2,27.8,27.5,28.35,28.1,27.65,28.15,29.0,27.95,28.05,27.7,27.95,27.7,27.55,28.15,29.5,26.5,27.1,29.0,29.3,29.05,29.6,29.9],
+high:[29.0,29.05,29.2,29.05,28.8,28.55,28.3,27.35,27.95,28.0,28.45,28.4,28.15,28.15,29.25,29.15,28.1,28.05,28.2,28.2,28.15,28.3,29.6,27.35,27.45,29.15,29.55,29.7,29.9,29.95],
+low:[28.55,28.5,28.65,28.25,28.2,28.1,26.2,26.7,27.25,27.35,28.0,28.0,27.5,27.05,28.25,27.95,27.6,27.65,27.6,27.5,27.45,26.65,28.55,26.35,26.25,27.65,28.35,28.3,29.1,29.35],
+close:[28.75,28.7,28.85,29.0,28.25,28.15,28.3,26.7,27.25,27.45,28.25,28.0,28.15,27.8,28.3,29.05,27.75,27.85,27.9,27.65,27.7,27.25,28.65,26.95,26.65,27.7,28.9,29.15,29.1,29.6],
+volume:[6699.143,8398.788,6258.091,8573.351,11322.268,6659.421,17474.634,7611.548,7960.668,10438.373,4276.031,4300.385,4698.79,10230.458,8689.213,17227.125,10071.071,7907.195,8853.165,11936.269,7491.564,15386.204,30410.431,15432.163,25875.022,16992.031,10986.76,16282.443,15469.383,14332.294],
+time:['2026-12-25','2026-12-24','2026-12-23','2026-12-22','2026-12-19','2026-12-18','2026-12-17','2026-12-16','2026-12-15','2026-12-12','2026-12-11','2026-12-10','2026-12-09','2026-12-08','2026-12-05','2026-12-04','2026-12-03','2026-12-02','2026-11-31','2026-11-28','2026-11-27','2026-11-26','2026-11-25','2026-11-24','2026-11-21','2026-11-20','2026-11-19','2026-11-18','2026-11-17','2026-11-14']
+};
+// 原資料由新到舊，反轉成由舊到新；11-31 不存在，視為 12-01
+const data=markets.time.map((t,i)=>({t:t==='2026-11-31'?'2026-12-01':t,o:markets.open[i],h:markets.high[i],l:markets.low[i],c:markets.close[i],v:markets.volume[i]})).reverse();
+const avg=(k,n,i)=>i<n-1?null:data.slice(i-n+1,i+1).reduce((s,d)=>s+d[k],0)/n;
+const periods=[5,10,20];
+data.forEach((d,i)=>periods.forEach(n=>d['m'+n]=avg('c',n,i)));
+
+const $=s=>document.querySelector(s),cv=$('#c'),g=cv.getContext('2d');
+const show={5:true,10:true,20:true};
+let count=data.length,start=0,hover=null,drag=null,W,H;
+const L=4,R=52;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
+const step=()=>(W-L-R)/count;
+const line=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+const text=(s,x,y,color,align='left')=>{g.fillStyle=color;g.textAlign=align;g.fillText(s,x,y)};
+const tag=(s,x,y,w)=>{g.fillStyle=css('ink');g.fillRect(x,y-9,w,18);text(s,x+w/2,y,css('panel'),'center')};
+
+function draw(){
+  const r=cv.getBoundingClientRect(),p=devicePixelRatio||1;
+  W=r.width;H=r.height;cv.width=W*p;cv.height=H*p;g.setTransform(p,0,0,p,0,0);
+  g.font='11px sans-serif';g.textBaseline='middle';
+  const view=data.slice(start,start+count),s=step();
+  const vals=view.flatMap(d=>[d.h,d.l,...periods.filter(n=>show[n]).map(n=>d['m'+n]).filter(v=>v!==null)]);
+  let max=Math.max(...vals),min=Math.min(...vals);
+  const pad=(max-min)*.08||1;max+=pad;min-=pad;
+  const top=10,ph=H*.68,vt=top+ph+24,vb=H-22,vmax=Math.max(...view.map(d=>d.v))*1.05;
+  const X=i=>L+s*(i+.5),Y=v=>top+(max-v)/(max-min)*ph,VY=v=>vb-v/vmax*(vb-vt);
+  const grid=css('grid'),mute=css('mute'),ink=css('ink');
+  g.strokeStyle=grid;g.lineWidth=1;
+  for(let i=0;i<=5;i++){const v=max-(max-min)*i/5,y=Y(v);line(L,y,W-R,y);text(v.toFixed(2),W-R+6,y,mute)}
+  line(L,vb,W-R,vb);line(L,vt,W-R,vt);
+  text((vmax/1000).toFixed(1)+'K',W-R+6,vt,mute);text('成交量',L,vt-9,mute);
+  const every=Math.ceil(62/s);
+  view.forEach((d,i)=>{
+    const x=X(i),up=d.c>=d.o,col=css(up?'up':'down'),w=Math.max(2,Math.min(s*.68,28));
+    if((view.length-1-i)%every===0){g.strokeStyle=grid;line(x,top,x,vb);text(d.t.slice(5).replace('-','/'),Math.max(x,18),H-10,mute,'center')}
+    g.strokeStyle=g.fillStyle=col;g.lineWidth=1.2;
+    line(x,Y(d.h),x,Y(d.l));
+    g.fillRect(x-w/2,Y(Math.max(d.o,d.c)),w,Math.max(1.5,Math.abs(Y(d.o)-Y(d.c))));
+    g.globalAlpha=.65;g.fillRect(x-w/2,VY(d.v),w,vb-VY(d.v));g.globalAlpha=1;
+  });
+  periods.filter(n=>show[n]).forEach(n=>{
+    g.strokeStyle=css('ma'+n);g.lineWidth=1.6;g.lineJoin='round';g.beginPath();
+    let on=false;
+    view.forEach((d,i)=>{const v=d['m'+n];if(v===null)return;g[on?'lineTo':'moveTo'](X(i),Y(v));on=true});
+    g.stroke();
+  });
+  // 區間最高與最低
+  [['h',Math.max,-8,'高 '],['l',Math.min,9,'低 ']].forEach(([k,f,dy,label])=>{
+    const v=f(...view.map(d=>d[k])),i=view.findIndex(d=>d[k]===v);
+    text(label+v.toFixed(2),Math.min(Math.max(X(i),28),W-R-28),Y(v)+dy,ink,'center');
+  });
+  if(hover!==null){
+    const i=hover-start,d=data[hover],x=X(i);
+    g.strokeStyle=mute;g.lineWidth=1;g.setLineDash([4,4]);
+    line(x,top,x,vb);line(L,Y(d.c),W-R,Y(d.c));g.setLineDash([]);
+    tag(d.c.toFixed(2),W-R+2,Y(d.c),R-4);
+    tag(d.t,Math.min(Math.max(x-38,0),W-76),H-10,76);
+  }
+  info(hover??start+count-1);
+}
+
+function delta(i){
+  if(!i)return{s:'—',c:'var(--mute)'};
+  const d=data[i].c-data[i-1].c,sign=d>0?'▲':d<0?'▼':'';
+  return{s:`${sign}${Math.abs(d).toFixed(2)} (${d>0?'+':''}${(d/data[i-1].c*100).toFixed(2)}%)`,c:d>0?'var(--up)':d<0?'var(--down)':'var(--mute)'};
+}
+function info(i){
+  const d=data[i],q=delta(i);
+  $('#info').innerHTML=[['日期',d.t],['開',d.o.toFixed(2)],['高',d.h.toFixed(2)],['低',d.l.toFixed(2)],['收',d.c.toFixed(2)],['量',d.v.toLocaleString()]]
+    .map(([k,v])=>`<span>${k}<b>${v}</b></span>`).join('')+`<span style="color:${q.c}">${q.s}</span>`+
+    periods.filter(n=>show[n]).map(n=>`<span style="color:var(--ma${n})">MA${n} ${d['m'+n]?.toFixed(2)??'—'}</span>`).join('');
+}
+
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function zoom(n){const end=start+count;count=clamp(n,8,data.length);start=clamp(end-count,0,data.length-count);hover=null;draw()}
+const at=e=>start+clamp(Math.floor((e.clientX-cv.getBoundingClientRect().left-L)/step()),0,count-1);
+cv.onpointerdown=e=>{drag={x:e.clientX,start};cv.setPointerCapture(e.pointerId);hover=at(e);draw()};
+cv.onpointermove=e=>{
+  if(drag)start=clamp(drag.start-Math.round((e.clientX-drag.x)/step()),0,data.length-count);
+  hover=at(e);draw();
+};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+cv.onpointerleave=e=>{if(e.pointerType==='mouse'){hover=null;draw()}};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(count+(e.deltaY>0?2:-2))},{passive:false});
+cv.onkeydown=e=>{
+  const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(!k)return;e.preventDefault();
+  hover=clamp((hover??start+count-1)+k,0,data.length-1);
+  start=clamp(start,hover-count+1,hover);draw();
+};
+document.querySelectorAll('[data-ma]').forEach(b=>b.onclick=()=>{const n=b.dataset.ma;show[n]=!show[n];b.setAttribute('aria-pressed',show[n]);draw()});
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{start=data.length-count;zoom(+b.dataset.n)});
+
+const last=data.length-1,q=delta(last);
+$('#price').textContent=data[last].c.toFixed(2);
+$('#price').style.color=$('#chg').style.color=q.c;
+$('#chg').textContent=q.s;
+new ResizeObserver(draw).observe(cv);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true});
+</script>
+</body>
+</html>
