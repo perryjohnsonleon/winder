@@ -558,7 +558,7 @@
     }
 	
 	function kline(stockNo) {
-		window.location.href = 'http://127.0.0.1:8000/winder/kline.htm?stockid=' + stockNo ;
+		window.location.href = 'https://perryjohnsonleon.github.io/winder/kline.htm?stockid=' + stockNo ;
     }
 
 	function collapseElement() {
