@@ -320,8 +320,6 @@
 			}	
 	  }
 	  else {
-		   // ================================
-		   //  Build Market List
 		  if (post) {
 				const quote_obj = post.data.quote ;
 			    for ( var n in quote_obj) {
@@ -332,10 +330,8 @@
 					if ( n == "13" ) MAIN.low= quote_obj[n];
 				} 
 		   }
-		   // ================================
 			  const row = document.createElement('div');
 			  row.style.display = 'flex';
-			  // Name cell with button
 			  const nameCell = document.createElement('div');
 			  nameCell.className = 'item2';
 			  const namebtn = document.createElement('button');
@@ -368,12 +364,22 @@
 				cell.textContent = value;
 				row.appendChild(cell);
 			  });
+			  //
+			  const klineCell = document.createElement('div');
+			  klineCell.className = 'item-k';
+			  const klinebtn = document.createElement('button');
+			  klinebtn.className = 'k gold'; 
+			  klinebtn.textContent = "K" ;
+			  klinebtn.onclick = () => kline(stockId);  
+			  klineCell.appendChild(klinebtn);
+			  row.appendChild(klineCell);
+			  //
 			  const abacusCell = document.createElement('div');
 			  abacusCell.className = 'item-abacus';
 			  const abacusbtn = document.createElement('button');
 			  abacusbtn.className = 'btn-expand2'; 
 			  abacusbtn.textContent = "\u{1F9EE}" ;
-			  abacusbtn.onclick = () => countProfit(stockId,firstVisit);  
+			  abacusbtn.onclick = () => countProfit(stockId);  
 			  abacusCell.appendChild(abacusbtn);
 			  row.appendChild(abacusCell);
 			  const alarmCell = document.createElement('div');
@@ -385,9 +391,6 @@
 			  alarmCell.appendChild(alarmbtn);
 			  row.appendChild(alarmCell);			  
 			  mainList.appendChild(row);	
-		   // ================================
-		   //  Build Market List --- Ending
-		   // ================================
 	  }
   } 
 
