@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>股票交易明細</title>
+<meta name="claude:search" content="XXX">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<link href="css/txn.css" rel="stylesheet" />
+</head>
+<body>
+<main>
+<header><h1>股票交易明細</h1><input type="month" id="month" aria-label="查看月份"></header>
+<section class="sum">
+  <div>本月收付淨額（賣出減買進）</div><div class="big" id="bal"></div>
+  <div class="row"><span class="buy">買進 <b id="tbuy"></b></span><span class="sell">賣出 <b id="tsell"></b></span></div>
+</section>
+<form id="form">
+  <div class="wide type">
+    <label><input type="radio" name="deal" value="buy" checked> 買進</label>
+    <label><input type="radio" name="deal" value="sell"> 賣出</label>
+  </div>
+  <input id="sid" placeholder="股票代碼（例：2330）" aria-label="股票代碼" maxlength="10" required>
+  <!-- code -->
+  <input id="sname" placeholder="股票名稱（例：台積電）" aria-label="股票名稱" maxlength="30" list="names" required>
+  <!-- name -->
+  <datalist id="names"></datalist>
+  <input id="price" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="成交價格(元/股)" aria-label="成交價格" required>
+  <!-- price -->
+  <input id="qty" type="number" min="1" step="1" inputmode="numeric" placeholder="成交數量(股)" aria-label="成交數量" required>
+  <!-- quantity -->
+  <input class="wide" id="tradestampdate" type="date" aria-label="成交日期" required>
+  <!-- date -->
+  <button class="save" id="save" onclick="addData()">新增紀錄</button>
+  <button class="qy" id="query" onclick="getData()">查詢紀錄</button>
+  <button type="button" class="wide" id="cancel" hidden>取消編輯</button>
+</form>
+<div id="msg" role="status"></div>
+<button id="undo" hidden>復原刪除</button>
+<h2>本月個股統計</h2><ul id="stats"></ul>
+<h2>每日交易明細</h2><ul id="dataList"></ul>
+</main>
+ <script type="module">
+	import { initializeApp }
+		from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+	import {
+		getFirestore,
+		collection,
+		addDoc,
+		getDocs,
+		doc,
+		updateDoc,
+		deleteDoc
+	} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+	const firebaseConfig = {
+    apiKey: "AIzaSyD2W3m0csZpZFVO2IhMwUAPSHZAWzi4UAQ",
+    authDomain: "lamb-bd35a.firebaseapp.com",
+    projectId: "lamb-bd35a",
+    storageBucket: "lamb-bd35a.firebasestorage.app",
+    messagingSenderId: "744660788688",
+    appId: "1:744660788688:web:156e52ce78bf5610d545d5",
+    measurementId: "G-GB4MYV719W"
+	};
+	const app = initializeApp(firebaseConfig);
+	const db = getFirestore(app);
+	const membersRef = collection(db, "k12345");
+	const pad=n=>String(n).padStart(2,'0');
+	const now=new Date();
+	const today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+	window.addData = async function() {
+	try {
+			const deal = document.querySelector('input[name="deal"]:checked').value;
+			await addDoc(membersRef, {		
+				sid: document.getElementById("sid").value,
+				sname: document.getElementById("sname").value,
+				deal: deal,
+				price: Number(document.getElementById("price").value),
+				quantity: Number(document.getElementById("qty").value),
+				tradestamp:document.getElementById("tradestampdate").value
+			});
+			alert("新增成功！");
+			getData();
+		} catch (error) {
+			console.error(error);
+			alert("新增失敗：" + error.message);
+		}
+	};
+	// ========================
+	// 查詢資料
+	// ========================
+	window.getData = async function() {
+		const snapshot = await getDocs(membersRef);
+		const tbody = document.getElementById("dataList");
+		tbody.innerHTML = "";
+		snapshot.forEach((item) => {
+			const data = item.data();
+			const id = item.id;
+			const tr = document.createElement("tr");
+			[data.sid,data.sname,data.deal,data.price,data.quantity,data.tradestamp].forEach(value => {
+				const td = document.createElement("td");
+				td.textContent = value ?? "";
+				tr.appendChild(td);
+			});
+			const td = document.createElement("td");
+			const editBtn = document.createElement("button");
+			editBtn.textContent = "修改";
+			editBtn.onclick = () => updateData(id);
+			const deleteBtn = document.createElement("button");
+			deleteBtn.textContent = "刪除";
+			deleteBtn.onclick = () => removeData(id);
+			td.append(editBtn, deleteBtn);
+			tr.appendChild(td);
+			tbody.appendChild(tr);
+		});
+	};
+	
+	const $=id=>document.getElementById(id);
+	const KEY='stock-trades-v1';
+	let data=[],editing=null,removed=null;
+	try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+	data=data.map(({lots,...r})=>({code:'',...r,qty:r.qty??Math.round(lots*1000)}));
+	// const pad=n=>String(n).padStart(2,'0');
+	// const today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+	const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('zh-TW');
+	const num=n=>n.toLocaleString('zh-TW',{maximumFractionDigits:3});
+	const type=()=>document.querySelector('[name=type]:checked').value;
+	const amount=r=>Math.round(r.price*r.qty);
+	const label={buy:'買進',sell:'賣出'};
+
+	function save(text){
+	  try{localStorage.setItem(KEY,JSON.stringify(data));$('msg').textContent=text}
+	  catch(e){$('msg').textContent='瀏覽器無法儲存，關閉頁面後資料會遺失。'}
+	}
+		
+	function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+
+	function render(){
+	  const rows=data.filter(r=>r.date.startsWith($('month').value)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+	  const sum={buy:0,sell:0},by={};
+	  rows.forEach(r=>{
+		sum[r.type]+=amount(r);
+		const k=r.code?`${r.code} ${r.name}`:r.name;
+		by[k]=by[k]||{buy:0,sell:0};
+		by[k][r.type]+=r.qty;
+	  });
+	  $('tbuy').textContent=money(sum.buy);$('tsell').textContent=money(sum.sell);
+	  const net=sum.sell-sum.buy;
+	  $('bal').textContent=money(net);$('bal').className='big';
+	  $('stats').replaceChildren(...Object.entries(by).map(([n,v])=>el('li',`${n}　買進 ${num(v.buy)} 股，賣出 ${num(v.sell)} 股`)));
+	  if(!rows.length)$('stats').append(el('li','這個月還沒有交易。'));
+	  $('names').replaceChildren(...[...new Set(data.map(r=>r.name))].map(n=>new Option(n)));
+
+	  $('list').replaceChildren(...rows.map(r=>{
+		const li=el('li',''),info=el('div','','info');
+		info.append(el('span',[label[r.type],r.code,r.name].filter(Boolean).join('　'),r.type),el('small',`${r.date}　${num(r.price)} 元 × ${num(r.qty)} 股`));
+		const ed=el('button','編輯'),del=el('button','刪除');
+		ed.onclick=()=>edit(r);
+		del.onclick=()=>{
+		  removed=r;data=data.filter(x=>x!==r);
+		  if(editing===r.id)reset();
+		  $('undo').hidden=false;save('已刪除一筆紀錄。');render();
+		};
+		li.append(info,el('b',money(amount(r)),r.type),ed,del);
+		return li;
+	  }));
+	  if(!rows.length)$('list').append(el('li','這個月還沒有交易，從上方新增第一筆。'));
+	}
+
+	function reset(){
+	  editing=null;$('code').value=$('name').value=$('price').value=$('qty').value='';
+	  $('save').textContent='新增紀錄';$('cancel').hidden=true;
+	}
+	function edit(r){
+	  editing=r.id;
+	  document.querySelector(`[name=type][value=${r.type}]`).checked=true;
+	  $('code').value=r.code;$('name').value=r.name;$('price').value=r.price;$('qty').value=r.qty;$('date').value=r.date;
+	  $('save').textContent='儲存修改';$('cancel').hidden=false;
+	  $('form').scrollIntoView({block:'center'});$('code').focus();
+	}
+
+	$('form').onsubmit=e=>{
+	  e.preventDefault();
+	  if(!$('code').value.trim()||!$('name').value.trim()){$('msg').textContent='請輸入股票代碼和名稱。';return}
+	  const r={id:editing||Date.now(),type:type(),code:$('code').value.trim().toUpperCase(),name:$('name').value.trim(),price:Number($('price').value),qty:Number($('qty').value),date:$('date').value};
+	  const was=editing;
+	  data=was?data.map(x=>x.id===was?r:x):[...data,r];
+	  $('month').value=r.date.slice(0,7);
+	  reset();save(was?'已儲存修改。':'已新增紀錄。');render();
+	};
+	$('undo').onclick=()=>{data.push(removed);$('undo').hidden=true;save('已復原。');render()};
+	$('cancel').onclick=reset;
+	$('month').onchange=render;
+	// 輸入過的代碼自動帶入名稱
+ //	$('code').onchange=()=>{const c=$('code').value.trim().toUpperCase(),r=data.findLast(x=>x.code===c);if(c&&r)$('name').value=r.name};
+	$('month').value=today.slice(0,7);
+	$('tradestampdate').value=today;
+	render();
+ </script>
+</body>
+</html>
