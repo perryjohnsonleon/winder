@@ -496,7 +496,7 @@
         } 
   } 
 
-  async function displayPostYE2(stockId,firstVisit) {
+  function displayPostYE2(stockId,firstVisit) {
 		mask_item1.style.display = "block" ;
 		document.documentElement.scrollTop=0;
   }
@@ -529,7 +529,7 @@
 		  }
 	 }
 
-  async function displayPostChart() {
+  function displayPostChart() {
 		document.documentElement.scrollTop=0;
   } 
  
@@ -545,16 +545,20 @@
 		await displayPostYE2(stockNo,firstVisit);  
     }
 	
-	async function showRealprice(stockNo) {
+	function showRealprice(stockNo) {
 		window.location.href = 'https://perryjohnsonleon.github.io/winder/tickchart.htm?stockid=' + stockNo ;
     }
 	
-	async function alarmPrice(stockNo) {
+	function alarmPrice(stockNo) {
 		window.location.href = 'https://perryjohnsonleon.github.io/winder/pricealarm.htm?stockid=' + stockNo ;
     }	
 	
-	async function countProfit(stockNo) {
+	function countProfit(stockNo) {
 		window.location.href = 'https://perryjohnsonleon.github.io/winder/cal.htm?stockid=' + stockNo ;
+    }
+	
+	function kline(stockNo) {
+		window.location.href = 'http://127.0.0.1:8000/winder/kline.htm?stockid=' + stockNo ;
     }
 
 	function collapseElement() {
