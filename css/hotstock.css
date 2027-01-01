@@ -26,6 +26,10 @@ canvas {
 	margin:0px ;
 	display:block;
 }
+
+ .k { display:inline-block; width:18px; height:18px; text-align:center;
+       font:italic 900 14px/14px Georgia,serif;color:#cd4baa; }
+ .gold { background:rgba(16,24,71);}
  .wi-box {
 	display:inline-block;
 	vertical-align: auto;
