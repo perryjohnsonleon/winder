@@ -173,7 +173,7 @@
 	const at=e=>start+clamp(Math.floor((e.clientX-cv.getBoundingClientRect().left-L)/step()),0,count-1);
 	let last,q;
  async function startShow(stockId) {
-	renderMain(stockId);
+	await renderMain(stockId);
 	cv.onpointerdown=e=>{drag={x:e.clientX,start};cv.setPointerCapture(e.pointerId);hover=at(e);draw()};
 	cv.onpointermove=e=>{
 	  if(drag)start=clamp(drag.start-Math.round((e.clientX-drag.x)/step()),0,data.length-count);
