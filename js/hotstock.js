@@ -408,12 +408,14 @@
         if (firstVisit === undefined || firstVisit === null) {
 			document.getElementById("hiddenElement1").innerHTML="&nbsp;" ;
 			document.getElementById("hiddenElement2").innerHTML="&nbsp;" ;
-			document.getElementById("collapseBtn").innerHTML="&nbsp;" ;			
+			document.getElementById("collapseBtn").innerHTML="&nbsp;" ;
+			document.getElementById("ledgerBtn").innerHTML="&nbsp;"				
         }
         else {
 			document.getElementById("hiddenElement1").innerHTML=show_YearRpt ;
 			document.getElementById("hiddenElement2").innerHTML=show_SeasonRpt ;
 			document.getElementById("collapseBtn").outerHTML="<div id='collapseBtn'><img src='collapse.png' style='cursor:pointer;' onclick='collapseElement()' /></div>" ;
+			document.getElementById("ledgerBtn").outerHTML="<div id='ledgerBtn'><img src='ledger.png' style='cursor:pointer;' onclick='ledger()' /></div>"
         } 
   } 
 
@@ -480,6 +482,10 @@
 	
 	function kline(stockNo) {
 		window.location.href = 'https://perryjohnsonleon.github.io/winder/kline.htm?stockid=' + stockNo ;
+    }
+	
+	function ledger(stockNo) {
+		window.location.href = 'https://perryjohnsonleon.github.io/winder/txn.htm?stockid=' + stockNo ;
     }
 
 	function collapseElement() {
